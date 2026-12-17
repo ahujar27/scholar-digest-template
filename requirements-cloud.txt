@@ -1,0 +1,6 @@
+# What the GitHub Actions runner needs (no browser: it signs in with the headless master token)
+notebooklm-py[headless]>=0.8.7
+beautifulsoup4>=4.12
+google-api-python-client>=2.130
+google-auth-oauthlib>=1.2
+google-auth>=2.30

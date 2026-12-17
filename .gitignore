@@ -1,0 +1,12 @@
+# Never commit sign-ins
+credentials.json
+token.json
+*.b64
+.notebooklm/
+
+# Local stuff
+.venv/
+__pycache__/
+out/
+*.log
+NEEDS_ATTENTION.txt

@@ -1,0 +1,91 @@
+# Scholar Digest 🎧
+
+**Your Google Scholar alerts, turned into a weekly podcast.**
+
+Every Monday it collects the past week's Google Scholar alert emails and removes duplicates and papers you've
+already heard about. It loads the papers into a NotebookLM notebook and has NotebookLM's Audio Overview hosts talk
+you through them. The MP3 and a linked list of the papers land in your Google Drive, and you can chat with that
+week's papers in NotebookLM.
+
+It runs free on GitHub Actions, so your computer doesn't need to be on.
+
+> ### ⚠️ Read this first
+> - **This is not an official Google tool.** Personal NotebookLM has no public API. Scholar Digest uses the
+>   community library [`notebooklm-py`](https://github.com/teng-lin/notebooklm-py), which Google doesn't support.
+>   Automating NotebookLM this way may go against Google's Terms of Service, and it can stop working whenever
+>   Google changes NotebookLM. Use it at your own risk.
+> - **Use a separate Google account for it.** Running without a browser takes a long-lived login token that gives
+>   full access to the account it belongs to. Setup has you create a fresh Gmail account just for this, so your
+>   real account is never exposed. Please don't skip that step.
+> - **Nothing is shared between users.** Your copy runs in your own GitHub account with your own sign-ins. Whoever
+>   gave you this link can't see your email, papers or audio.
+
+---
+
+## Quick start (about 30 minutes, once)
+
+### You'll need
+- A **GitHub account** (free), to run the weekly job
+- A **Google account** for the Google Cloud step (free, no billing needed)
+- A computer for the one-time setup: Mac, Windows or Linux, with **Python 3.11+**
+- Recommended: **[Claude Code](https://claude.com/claude-code)**, which can do most of the setup for you
+
+### 1. Make your own private copy
+At the top of this page, click **Use this template → Create a new repository**. Name it `scholar-digest`, choose
+**Private**, and click *Create repository*.
+
+### 2. Download your copy
+On *your* new repo's page: **Code → Download ZIP** and unzip it. If you use git:
+`git clone https://github.com/YOUR-USERNAME/scholar-digest`.
+
+### 3. Set it up
+
+**With Claude Code (easiest):** open the folder in Claude Code and say:
+
+> Set this up following CLAUDE.md.
+
+It installs everything, asks a few questions (your email, your research interests, the podcast style), and tells
+you when to click through things in your browser. You'll do the browser parts yourself: creating the new Gmail,
+the Google Cloud step and the sign-ins. Claude Code never needs your passwords.
+
+**By hand:** follow **[CLOUD.md](CLOUD.md)** step by step.
+
+### 4. Done
+Each Monday, a **Scholar Digests** folder shows up under *Shared with me* in your Google Drive with a new episode.
+If a run ever fails, GitHub emails you, and CLOUD.md explains the usual fixes.
+
+---
+
+## Customising
+Everything is in `config.toml`:
+
+| Setting | What it does |
+|---|---|
+| `audio.format` | `deep_dive` (default), `brief`, `critique` or `debate` |
+| `audio.length` | `short`, `default` or `long` |
+| `audio.research_interests` | A sentence about your work, so the hosts emphasise what's relevant to you |
+| `audio.instructions` | What the hosts should cover and how |
+| `digest.max_papers` | At most 45. Free NotebookLM allows 50 sources per notebook. Papers matching several of your alerts are kept first |
+| `notebooklm.keep_notebooks` | How many weekly notebooks to keep for chatting. Older ones are deleted |
+
+To change the day or time, edit the `cron:` line in `.github/workflows/weekly.yml`. Times are in UTC.
+
+## How it works
+1. Reads your Scholar alert emails (read-only Gmail access) since the last run.
+2. Pulls out each paper's title, authors, link and snippet, and merges duplicates across alerts.
+3. Creates a NotebookLM notebook. Each paper's web page becomes a source. When the page is paywalled or empty, it
+   uses the abstract from the alert instead. An index of the whole week is always added.
+4. Generates an Audio Overview, then saves the MP3 and paper list to Drive and shares the notebook with your main account.
+5. Remembers which papers it covered, so you never hear the same one twice.
+
+## Running it on your own computer instead
+You can skip GitHub and run it on a schedule on your own machine. It then runs only while the computer is on.
+See **[LOCAL.md](LOCAL.md)**.
+
+## Troubleshooting
+See the *Day to day* section of [CLOUD.md](CLOUD.md). The usual causes are an expired sign-in (redo one command and
+re-upload the secrets) or a NotebookLM change that needs a newer `notebooklm-py`.
+
+## Credits and license
+Built on [`notebooklm-py`](https://github.com/teng-lin/notebooklm-py) (MIT). Scholar Digest is released under the
+[MIT License](LICENSE). It isn't affiliated with or endorsed by Google.

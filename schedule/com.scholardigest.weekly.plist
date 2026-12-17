@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- Replace /Users/YOURNAME/scholar-digest with the real folder path (3 places). -->
+<plist version="1.0">
+<dict>
+  <key>Label</key><string>com.scholardigest.weekly</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/Users/YOURNAME/scholar-digest/.venv/bin/python</string>
+    <string>/Users/YOURNAME/scholar-digest/scholar_digest.py</string>
+  </array>
+  <key>WorkingDirectory</key><string>/Users/YOURNAME/scholar-digest</string>
+  <!-- Monday 07:00. Weekday: 0/7 = Sunday, 1 = Monday ... -->
+  <key>StartCalendarInterval</key>
+  <dict>
+    <key>Weekday</key><integer>1</integer>
+    <key>Hour</key><integer>7</integer>
+    <key>Minute</key><integer>0</integer>
+  </dict>
+  <key>StandardOutPath</key><string>/tmp/scholar-digest.out</string>
+  <key>StandardErrorPath</key><string>/tmp/scholar-digest.err</string>
+</dict>
+</plist>

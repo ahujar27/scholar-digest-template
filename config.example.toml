@@ -1,0 +1,44 @@
+# Copy this file to config.toml and edit.
+
+[google]
+# Gmail search for your alert emails. "after:" (last run time) is added automatically.
+# Add a label to narrow it, e.g. 'from:scholaralerts-noreply@google.com label:scholar'
+gmail_query = "from:scholaralerts-noreply@google.com"
+credentials_file = "credentials.json"   # OAuth client downloaded from Google Cloud (CLOUD.md step 3)
+token_file = "token.json"               # created by --setup
+
+[digest]
+output_dir = "~/Scholar Digests"        # MP3 + paper list land here
+max_papers = 45                         # free NotebookLM allows 50 sources per notebook (1 is the index)
+skip_seen = true                        # don't repeat papers that were in an earlier digest
+first_run_days = 7                      # how far back the very first run looks
+min_words_for_web_source = 250          # thinner pages (paywalls) fall back to the alert's abstract
+
+[share]
+# Your MAIN Google account. When the tool runs under a dedicated account (cloud setup),
+# each week's notebook and the Drive folder are shared with this address so they show up for you.
+email = ""
+
+[drive]
+upload = true                           # also upload MP3 + paper list to Google Drive
+folder_name = "Scholar Digests"
+
+[notebooklm]
+profile = ""                            # notebooklm-py profile; "" = default
+keep_notebooks = 4                      # keep the last N weekly notebooks to chat with; 0 = keep all
+audio_timeout_minutes = 30
+
+[audio]
+format = "deep_dive"                    # deep_dive | brief | critique | debate
+length = "long"                         # short | default | long
+language = "en"
+# Optional: one or two sentences about what you work on, so the hosts know what to emphasise.
+research_interests = ""
+instructions = """
+This is a weekly research digest for a researcher who follows these Google Scholar alerts.
+Open with a 30-second overview of this week's main themes.
+Then cover the most important papers, grouped by theme. For each one, name the paper and
+its first author, and explain the question, the approach, the key result and why it matters.
+Say clearly when only the abstract was available.
+Close with three takeaways and the two or three papers most worth reading in full.
+"""
