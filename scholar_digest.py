@@ -28,7 +28,7 @@ import subprocess
 import sys
 import time
 import tomllib
-from dataclasses import dataclass, field
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
@@ -263,8 +263,117 @@ def upload_to_drive(creds, folder_name: str, files: list[Path], share_with: str 
 
 
 # --------------------------------------------------------------------------- #
+# Topic groups: one notebook + one episode per group
+# --------------------------------------------------------------------------- #
+AUDIO_KEYS = ("format", "length", "language", "research_interests", "instructions")
+DAYS = ("monday", "tuesday", "wednesday", "thursday", "friday", "saturday", "sunday")
+
+
+def parse_days(value, where: str) -> list[str]:
+    out = []
+    for v in ([value] if isinstance(value, str) else list(value)):
+        d = str(v).strip().lower()
+        hits = [x for x in DAYS if len(d) >= 3 and x.startswith(d)]
+        if len(hits) != 1:
+            sys.exit(f"config.toml, {where}: {v!r} isn't a day of the week (write e.g. \"monday\").")
+        out.append(hits[0])
+    return out
+
+
+@dataclass
+class Group:
+    name: str                          # "" = the single digest you get with no [[group]] in config.toml
+    patterns: list[str]                # lower-case pieces of alert names
+    audio: dict                        # [audio] settings with this group's overrides
+    catch_all: bool = False            # takes papers that no other group matched
+    days: list[str] = field(default_factory=lambda: ["monday"])  # which weekdays its episode is made
+    papers: list[Paper] = field(default_factory=list)
+    dropped: list[Paper] = field(default_factory=list)
+    ready: bool = True                 # False: too few papers this week, wait for more
+
+    def matches(self, p: Paper) -> bool:
+        return any(pat in a.lower() for a in p.alerts for pat in self.patterns)
+
+    @property
+    def suffix(self) -> str:
+        return f" · {self.name}" if self.name else ""
+
+
+def load_groups(cfg: dict) -> list[Group]:
+    default_days = parse_days(cfg["digest"].get("day", "monday"), "digest.day")
+    groups: list[Group] = []
+    for g in cfg.get("group", []):
+        name = str(g.get("name", "")).strip()
+        if not name:
+            sys.exit("Every [[group]] in config.toml needs a name.")
+        if any(x.name.lower() == name.lower() for x in groups):
+            sys.exit(f"Two groups in config.toml are both called {name!r}.")
+        patterns = [str(s).strip().lower() for s in g.get("alerts", []) if str(s).strip()]
+        if not patterns:
+            sys.exit(f"Group {name!r} in config.toml has no alerts listed.")
+        audio = {**cfg["audio"], **{k: g[k] for k in AUDIO_KEYS if k in g}}
+        days = parse_days(g["day"], f"group {name!r}") if "day" in g else default_days
+        groups.append(Group(name, patterns, audio, days=days))
+    if not groups:  # no groups configured: one digest with everything, as before
+        return [Group("", [], dict(cfg["audio"]), catch_all=True, days=default_days)]
+    other = str(cfg["digest"].get("other_group", "Other")).strip()
+    if other and all(x.name.lower() != other.lower() for x in groups):
+        groups.append(Group(other, [], dict(cfg["audio"]), catch_all=True, days=default_days))
+    return groups
+
+
+def select_groups(groups: list[Group], wanted: list[str], today: str) -> list[Group]:
+    """--group names (or "all"), otherwise the groups scheduled for today."""
+    if not wanted:
+        return [g for g in groups if today in g.days]
+    if any(w.lower() == "all" for w in wanted):
+        return groups
+    by_name = {g.name.lower(): g for g in groups if g.name}
+    missing = [w for w in wanted if w.lower() not in by_name]
+    if missing:
+        names = ", ".join(g.name for g in groups if g.name) or "none: config.toml has no [[group]]"
+        sys.exit(f"No group called {missing[0]!r}. Groups: {names}. Use --group all for everything.")
+    return [by_name[w.lower()] for w in wanted]
+
+
+def schedule_text(groups: list[Group]) -> str:
+    return "; ".join(f"{g.name or 'digest'}: {', '.join(d.title() for d in g.days)}" for g in groups)
+
+
+def pick_group(groups: list[Group], p: Paper) -> Group | None:
+    """The ONE group a paper belongs to, so no paper is in two episodes: the group that matched
+    most of its alerts; on a tie, the one listed first in config.toml. No match: the catch-all."""
+    best, best_hits = None, 0
+    for g in groups:
+        if g.catch_all:
+            continue
+        hits = sum(any(pat in a.lower() for pat in g.patterns) for a in p.alerts)
+        if hits > best_hits:
+            best, best_hits = g, hits
+    return best or next((g for g in groups if g.catch_all), None)
+
+
+def assign_papers(groups: list[Group], papers: list[Paper]) -> list[Paper]:
+    """Put each paper in exactly one group. Returns papers no group took."""
+    left_out: list[Paper] = []
+    for p in papers:
+        if g := pick_group(groups, p):
+            g.papers.append(p)
+        else:
+            left_out.append(p)
+    return left_out
+
+
+def safe_filename(s: str) -> str:
+    return re.sub(r'[\\/:*?"<>|]+', "-", s).strip()
+
+
+# --------------------------------------------------------------------------- #
 # NotebookLM
 # --------------------------------------------------------------------------- #
+NOTEBOOK_RE = re.compile(rf"^{re.escape(NOTEBOOK_PREFIX)} \d{{4}}-\d{{2}}-\d{{2}}(?: · (.+))?$")
+
+
 def index_document(papers: list[Paper], label: str) -> str:
     by_alert: dict[str, list[Paper]] = {}
     for p in papers:
@@ -279,33 +388,38 @@ def index_document(papers: list[Paper], label: str) -> str:
     return "\n".join(lines)
 
 
-def build_instructions(cfg: dict, papers: list[Paper]) -> str:
-    a = cfg["audio"]
+def build_instructions(g: Group) -> str:
+    a = g.audio
     text = a["instructions"].strip()
+    if g.name and not g.catch_all:
+        text += (f"\n\nThis episode covers only the listener's \"{g.name}\" topic. "
+                 "Other topics get their own episodes, so don't mention them.")
+    elif g.name:
+        text += ("\n\nThis episode collects the papers that didn't fit the listener's other topics, "
+                 "so expect a mix. Group them by theme as best you can.")
     if a.get("research_interests"):
         text += f"\n\nThe listener's research interests: {a['research_interests'].strip()}"
-    multi = [p.title for p in papers if len(p.alerts) > 1][:5]
+    multi = [p.title for p in g.papers if len(p.alerts) > 1][:5]
     if multi:
         text += "\n\nThese papers matched several alerts, so give them extra attention: " + "; ".join(multi)
     return text
 
 
-async def make_audio(cfg: dict, papers: list[Paper], label: str, out_mp3: Path) -> str:
+async def make_audio(cfg: dict, g: Group, label: str, out_mp3: Path, sem: asyncio.Semaphore) -> str:
     from notebooklm import AudioFormat, AudioLength, NotebookLMClient, SourceStatus
 
-    a = cfg["audio"]
+    a = g.audio
     fmt = AudioFormat[a.get("format", "deep_dive").upper()]
     length = AudioLength[a.get("length", "default").upper()]
     min_words = cfg["digest"].get("min_words_for_web_source", 250)
+    tag = g.name or "digest"
 
     async with NotebookLMClient.from_storage(profile=cfg["notebooklm"].get("profile"), timeout=60) as client:
-        nb = await client.notebooks.create(f"{NOTEBOOK_PREFIX} {label}")
-        log.info("Created notebook %s", nb.id)
+        nb = await client.notebooks.create(f"{NOTEBOOK_PREFIX} {label}{g.suffix}")
+        log.info("[%s] Created notebook %s", tag, nb.id)
 
-        await client.sources.add_text(nb.id, f"Index of this week's papers ({label})",
-                                      index_document(papers, label), wait=True)
-
-        sem = asyncio.Semaphore(4)
+        await client.sources.add_text(nb.id, f"Index of this week's papers ({label}{g.suffix})",
+                                      index_document(g.papers, f"{label}{g.suffix}"), wait=True)
 
         async def add(p: Paper):
             async with sem:
@@ -317,20 +431,20 @@ async def make_audio(cfg: dict, papers: list[Paper], label: str, out_mp3: Path) 
                         raise RuntimeError("paywalled or empty page" if too_thin else "source error")
                     p.ingested_as = "web page"
                 except Exception as e:
-                    log.info("  url fallback for %r: %s", p.title[:60], e)
+                    log.info("  [%s] url fallback for %r: %s", tag, p.title[:60], e)
                     await client.sources.add_text(nb.id, p.title[:180], p.as_text(), wait=True)
                     p.ingested_as = "abstract only"
 
-        await asyncio.gather(*(add(p) for p in papers))
+        await asyncio.gather(*(add(p) for p in g.papers))
 
         # drop anything that still ended up in an error state
         for s in await client.sources.list(nb.id):
             if s.status == SourceStatus.ERROR:
                 await client.sources.delete(nb.id, s.id)
 
-        log.info("Generating audio overview (%s, %s)...", fmt.name, length.name)
+        log.info("[%s] Generating audio overview (%s, %s, %d papers)...", tag, fmt.name, length.name, len(g.papers))
         status = await client.artifacts.generate_audio(
-            nb.id, language=a.get("language", "en"), instructions=build_instructions(cfg, papers),
+            nb.id, language=a.get("language", "en"), instructions=build_instructions(g),
             audio_format=fmt, audio_length=length,
         )
         final = await client.artifacts.wait_for_completion(
@@ -340,31 +454,54 @@ async def make_audio(cfg: dict, papers: list[Paper], label: str, out_mp3: Path) 
         if not final.is_complete:
             raise RuntimeError(f"Audio generation did not complete: {final.status} {final.error or ''}")
         await client.artifacts.download_audio(nb.id, str(out_mp3))
-        log.info("Saved %s", out_mp3)
+        log.info("[%s] Saved %s", tag, out_mp3)
 
         share_with = cfg.get("share", {}).get("email", "").strip()
         if share_with:
             try:
                 await client.sharing.add_user(nb.id, share_with, notify=False)
-                log.info("Shared notebook with %s", share_with)
+                log.info("[%s] Shared notebook with %s", tag, share_with)
             except Exception as e:  # sharing is a nice-to-have; don't fail the digest
-                log.warning("Could not share notebook with %s: %s", share_with, e)
+                log.warning("[%s] Could not share notebook with %s: %s", tag, share_with, e)
+        return nb.id
 
-        keep = cfg["notebooklm"].get("keep_notebooks", 4)
-        if keep:
-            ours = [n for n in await client.notebooks.list() if (n.title or "").startswith(NOTEBOOK_PREFIX)]
-            ours.sort(key=lambda n: n.created_at or dt.datetime.min, reverse=True)
-            for old in ours[keep:]:
+
+async def prune_notebooks(cfg: dict) -> None:
+    """Keep the newest `keep_notebooks` digest notebooks for each group."""
+    from notebooklm import NotebookLMClient
+
+    keep = cfg["notebooklm"].get("keep_notebooks", 4)
+    if not keep:
+        return
+    async with NotebookLMClient.from_storage(profile=cfg["notebooklm"].get("profile"), timeout=60) as client:
+        by_group: dict[str, list] = {}
+        for n in await client.notebooks.list():
+            if m := NOTEBOOK_RE.match(n.title or ""):
+                by_group.setdefault(m.group(1) or "", []).append(n)
+        for ns in by_group.values():
+            ns.sort(key=lambda n: n.created_at or dt.datetime.min, reverse=True)
+            for old in ns[keep:]:
                 await client.notebooks.delete(old.id)
                 log.info("Deleted old notebook %s", old.title)
-        return nb.id
+
+
+async def make_all(cfg: dict, jobs: list[tuple[Group, Path]], label: str) -> list:
+    """Build every group's episode at the same time. Returns a notebook id or an exception per job."""
+    sem = asyncio.Semaphore(4)  # shared, so NotebookLM never sees more than 4 uploads at once
+    results = await asyncio.gather(*(make_audio(cfg, g, label, mp3, sem) for g, mp3 in jobs),
+                                   return_exceptions=True)
+    try:
+        await prune_notebooks(cfg)
+    except Exception as e:
+        log.warning("Could not delete old notebooks: %s", e)
+    return results
 
 
 # --------------------------------------------------------------------------- #
 # Output + notifications
 # --------------------------------------------------------------------------- #
-def write_paper_list(papers: list[Paper], label: str, path: Path, notebook_id: str | None) -> None:
-    lines = [f"# Scholar Digest {label}", ""]
+def write_paper_list(papers: list[Paper], title: str, path: Path, notebook_id: str | None) -> None:
+    lines = [f"# {title}", ""]
     if notebook_id:
         lines += [f"NotebookLM notebook: https://notebooklm.google.com/notebook/{notebook_id}", ""]
     for i, p in enumerate(papers, 1):
@@ -383,6 +520,33 @@ def notify(title: str, message: str) -> None:
         pass
 
 
+def print_dry_run(groups: list[Group], selected: list[Group], papers: list[Paper], left_out: list[Paper],
+                  today: str) -> None:
+    grouped = bool(groups[0].name)
+    catch = next((g for g in groups if g.catch_all), None)
+    alerts = sorted({a for p in papers for a in p.alerts})
+    print("Alerts found" + (", and the group each one goes to:" if grouped else ":"))
+    for a in alerts:
+        if not grouped:
+            print(f"  - {a}")
+            continue
+        gs = [g.name for g in groups if not g.catch_all and any(pat in a.lower() for pat in g.patterns)]
+        print(f"  - {a}  ->  {', '.join(gs) if gs else catch.name if catch else '(no group: left out)'}")
+    print(f"\nSchedule (today is {today.title()}): {schedule_text(groups)}")
+    for g in selected:
+        if not g.papers:
+            print(f"\n== {g.name or 'Digest'} ({', '.join(d.title() for d in g.days)}): no new papers")
+            continue
+        status = "" if g.ready else "  [waiting: too few papers, carried over to its next episode]"
+        print(f"\n== {g.name or 'Digest'} ({', '.join(d.title() for d in g.days)}): {len(g.papers)} papers{status}")
+        for i, p in enumerate(g.papers, 1):
+            print(f"{i:2}. {p.title}\n    {p.byline}\n    {p.url}\n    alerts: {p.alerts}")
+        if g.dropped:
+            print(f"    ({len(g.dropped)} more over the cap left out)")
+    if left_out:
+        print(f"\n{len(left_out)} papers matched no group and are left out (other_group is off).")
+
+
 # --------------------------------------------------------------------------- #
 # Main
 # --------------------------------------------------------------------------- #
@@ -395,22 +559,40 @@ def main() -> None:
     ap.add_argument("--days", type=int, help="look back N days (ignores last-run time)")
     ap.add_argument("--output-dir", help="override digest.output_dir (used on GitHub Actions)")
     ap.add_argument("--include-seen", action="store_true", help="don't skip papers from earlier digests")
+    ap.add_argument("--group", action="append", metavar="NAME",
+                    help="make this group's episode whatever the day (repeat, or comma-separate; 'all' = every "
+                         "group). Default: the groups scheduled for today")
     args = ap.parse_args()
 
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(message)s",
                         handlers=[logging.StreamHandler(), logging.FileHandler(LOG_FILE)])
     cfg = load_config(Path(args.config))
+    groups = load_groups(cfg)
     state = load_state()
+    state.setdefault("groups", {})     # per group: {"last_run_epoch": ...}
+    state.setdefault("pending", {})    # per group: papers held back from a quiet week
     out_dir = Path(args.output_dir or cfg["digest"]["output_dir"]).expanduser()
     out_dir.mkdir(parents=True, exist_ok=True)
     today = dt.date.today()
     label = today.isoformat()
+    today_name = DAYS[today.weekday()]
 
     if args.setup:
         google_creds(cfg, interactive=True)
         print("Google sign-in OK (token.json saved).")
         print("Now make sure NotebookLM is signed in:  notebooklm login   then   notebooklm auth check")
         return
+
+    wanted = [x.strip() for a in args.group or [] for x in a.split(",") if x.strip()]
+    # a dry run shows every group unless you name some
+    selected = select_groups(groups, wanted or (["all"] if args.dry_run else []), today_name)
+    if not selected:
+        log.info("No episodes scheduled for %s. Schedule: %s", today_name.title(), schedule_text(groups))
+        return
+
+    def last_run(g: Group):
+        r = state["groups"].get(g.name, {}).get("last_run_epoch")
+        return r if r or g.name else state.get("last_run_epoch")  # older state.json files
 
     try:
         # ---- 1. collect papers ------------------------------------------------
@@ -422,58 +604,103 @@ def main() -> None:
             if args.days:
                 since = time.time() - args.days * 86400
             else:
-                since = state["last_run_epoch"] or time.time() - cfg["digest"].get("first_run_days", 7) * 86400
+                first = time.time() - cfg["digest"].get("first_run_days", 7) * 86400
+                since = min(last_run(g) or first for g in selected)
             query = f'{cfg["google"]["gmail_query"]} after:{int(since)}'
             papers = fetch_from_gmail(creds, query)
 
-        papers = merge_papers(papers)
+        # papers held back from quiet weeks come first, so they aren't pushed out by the cap
+        held = [Paper(**v["paper"]) for g in selected for v in state["pending"].get(g.name, {}).values()]
+        papers = merge_papers(held + papers)
+
+        # ---- 2. split into groups -------------------------------------------
+        left_out = assign_papers(groups, papers)
+        grouped = bool(groups[0].name)
         skip_seen = cfg["digest"].get("skip_seen", True) and not args.include_seen
-        if skip_seen:
-            papers = [p for p in papers if p.key not in state["seen"]]
         cap = cfg["digest"].get("max_papers", 45)
-        dropped = papers[cap:]
-        papers = papers[:cap]
-        log.info("%d new papers this week%s", len(papers),
-                 f" ({len(dropped)} over the cap of {cap} left out)" if dropped else "")
+        min_papers = cfg["digest"].get("min_papers_per_episode", 3) if grouped else 1
+        max_wait = cfg["digest"].get("max_wait_days", 21) * 86400
+        now = int(time.time())
+        for g in selected:
+            if skip_seen:
+                g.papers = [p for p in g.papers if p.key not in state["seen"]]
+            g.dropped, g.papers = g.papers[cap:], g.papers[:cap]
+            gp = state["pending"].get(g.name, {})
+            oldest = min((gp.get(p.key, {}).get("since", now) for p in g.papers), default=now)
+            g.ready = bool(g.papers) and (len(g.papers) >= min_papers or now - oldest >= max_wait)
+            log.info("%s: %d new papers%s%s", g.name or "Digest", len(g.papers),
+                     f" ({len(g.dropped)} over the cap of {cap} left out)" if g.dropped else "",
+                     "" if g.ready or not g.papers else f", fewer than {min_papers}: waiting for its next episode")
 
         if args.dry_run:
-            for i, p in enumerate(papers, 1):
-                print(f"{i:2}. {p.title}\n    {p.byline}\n    {p.url}\n    alerts: {p.alerts}")
-            return
-        if not papers:
-            log.info("Nothing new; no digest this week.")
-            state["last_run_epoch"] = int(time.time())
-            save_state(state)
+            print_dry_run(groups, selected, papers, left_out, today_name)
             return
 
-        # ---- 2. NotebookLM ---------------------------------------------------
-        base = out_dir / f"Scholar Digest {label}"
-        mp3, md = base.with_suffix(".mp3"), Path(f"{base} papers.md")
-        notebook_id = asyncio.run(make_audio(cfg, papers, label, mp3))
-        write_paper_list(papers + dropped, label, md, notebook_id)
+        # ---- 3. NotebookLM: one episode per group, built in parallel ----------
+        jobs: list[tuple[Group, Path]] = []
+        for g in selected:
+            if g.ready:
+                stem = safe_filename(f"Scholar Digest {label}{' - ' + g.name if g.name else ''}")
+                jobs.append((g, out_dir / f"{stem}.mp3"))
+        results = asyncio.run(make_all(cfg, jobs, label)) if jobs else []
 
-        # ---- 3. Drive --------------------------------------------------------
-        if cfg.get("drive", {}).get("upload") and creds is not None:
-            upload_to_drive(creds, cfg["drive"].get("folder_name", "Scholar Digests"), [mp3, md],
+        done: list[tuple[Group, Path, Path]] = []
+        failed: list[tuple[Group, BaseException]] = []
+        for (g, mp3), res in zip(jobs, results):
+            if isinstance(res, BaseException):
+                log.error("Episode for %s failed: %s: %s", g.name or "the digest", type(res).__name__, res,
+                          exc_info=res)
+                failed.append((g, res))
+                continue
+            md = mp3.with_name(f"{mp3.stem} papers.md")
+            write_paper_list(g.papers + g.dropped, f"Scholar Digest {label}{g.suffix}", md, res)
+            done.append((g, mp3, md))
+
+        # ---- 4. Drive --------------------------------------------------------
+        if done and cfg.get("drive", {}).get("upload") and creds is not None:
+            upload_to_drive(creds, cfg["drive"].get("folder_name", "Scholar Digests"),
+                            [f for _, mp3, md in done for f in (mp3, md)],
                             share_with=cfg.get("share", {}).get("email", "").strip())
 
-        # ---- 4. remember what we did -----------------------------------------
-        now = int(time.time())
-        for p in papers:
-            state["seen"][p.key] = now
-        state["last_run_epoch"] = now
+        # ---- 5. remember what we did, group by group -------------------------
+        # a failed group keeps its old state, so its next run looks at the same emails again
+        failed_names = {g.name for g, _ in failed}
+        for g in selected:
+            if g.name in failed_names:
+                continue
+            if g.ready:  # episode made
+                for p in g.papers:
+                    state["seen"][p.key] = now
+                state["pending"].pop(g.name, None)
+            elif g.papers:  # quiet week: hold the papers for this group's next episode
+                old = state["pending"].get(g.name, {})
+                state["pending"][g.name] = {p.key: {"since": old.get(p.key, {}).get("since", now),
+                                                    "paper": {**asdict(p), "ingested_as": ""}} for p in g.papers}
+            else:
+                state["pending"].pop(g.name, None)
+            state["groups"][g.name] = {"last_run_epoch": now}
         save_state(state)
-        (out_dir / "NEEDS_ATTENTION.txt").unlink(missing_ok=True)
-        notify("Scholar Digest ready", f"{len(papers)} papers · {mp3.name}")
+
+        if not jobs:
+            log.info("No episode today%s.", " (papers carried over)" if any(g.papers for g in selected) else "")
         if summary := os.environ.get("GITHUB_STEP_SUMMARY"):  # shown on the GitHub run page
             with open(summary, "a", encoding="utf-8") as f:
-                f.write(md.read_text(encoding="utf-8"))
+                for _, _, md in done:
+                    f.write(md.read_text(encoding="utf-8") + "\n\n")
+        if failed:
+            names = ", ".join(g.name or "digest" for g, _ in failed)
+            raise RuntimeError(f"{len(failed)} of {len(jobs)} episodes failed ({names}): {failed[0][1]}") \
+                from failed[0][1]
+        (out_dir / "NEEDS_ATTENTION.txt").unlink(missing_ok=True)
+        if done:
+            notify("Scholar Digest ready", f"{len(done)} episode(s) · {sum(len(g.papers) for g, _, _ in done)} papers")
 
     except Exception as e:
         log.exception("Digest failed")
         hint = ""
         name = type(e).__name__
-        if "Auth" in name or "sign-in" in str(e).lower() or "login" in str(e).lower():
+        msg = f"{e} {e.__cause__ or ''}".lower()
+        if "Auth" in name or "Auth" in type(e.__cause__).__name__ or "sign-in" in msg or "login" in msg:
             hint = "\nFix: open a terminal in the scholar-digest folder and run `notebooklm login` (or `python scholar_digest.py --setup` for Gmail)."
         (out_dir / "NEEDS_ATTENTION.txt").write_text(
             f"Scholar Digest failed on {label}: {name}: {e}{hint}\nFull log: {LOG_FILE}\n")

@@ -34,11 +34,17 @@ Run `gh repo view --json nameWithOwner,isTemplate,visibility` (and `gh auth stat
    DIGEST account and to click "Advanced → Go to …" on the unverified-app screen. Then
    `notebooklm login --master-token --account <digest email>`, `notebooklm auth check`, and
    `python scholar_digest.py --dry-run --days 14`. If no papers show up, check `gmail_query` and that forwarded
-   alerts arrived.
+   alerts arrived. The dry run lists the alert names: ask whether any interests should be separate episodes, and
+   if so add `[[group]]` sections at the END of `config.toml` (see README "Separate episodes"), most important
+   first (a paper goes to only one group, ties go to the first). Ask which weekday each group's episode should be
+   made, and spread them over different days (free NotebookLM audio limits). Dry-run again to check each alert
+   lands in the right group.
 5. Commit `config.toml`, push, then `bash cloud/push_secrets.sh`.
-6. Ask before triggering a run (it uses one NotebookLM audio generation): `gh workflow run weekly.yml -f days=14`,
-   then `gh run watch`. When it succeeds, show them where the Drive folder and notebook appear in their main
-   account. Ask whether Monday 11:17 UTC suits them; if not, convert their preferred time to UTC and edit `cron:`.
+6. Ask before triggering a run (it uses one NotebookLM audio generation per episode): `gh workflow run weekly.yml -f days=14`
+   (with groups, add `-f group=<one group name>` to test a single episode), then `gh run watch`. When it succeeds,
+   show them where the Drive folder and notebook appear in their main account. The workflow runs daily at 11:17 UTC
+   and makes only the episodes due that day; ask whether that time suits them, and if not, convert their preferred
+   time to UTC and edit `cron:` (remember the weekday in config.toml is the UTC weekday).
 
 If the `notebooklm-py` API has changed (AttributeError or TypeError), inspect the installed signatures with
 `inspect` and update `make_audio` to match.

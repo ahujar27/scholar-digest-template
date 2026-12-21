@@ -28,5 +28,9 @@ You can use your main Google account here, because the login stays on your compu
      Then in Task Scheduler → *Scholar Digest → Properties → Settings*, tick *Run task as soon as possible after a scheduled start is missed*.
    - **Linux:** `crontab -e` → `0 7 * * 1 cd ~/scholar-digest && .venv/bin/python scholar_digest.py`
 
+   **Topic groups on different days** (see the README): the script only makes the episodes due today, so schedule
+   it **daily** instead: on Linux use `* * *` in place of `* * 1`, on Windows `/SC DAILY` without `/D MON`, and on
+   macOS remove the `Weekday` lines from the plist.
+
 If a run fails, a `NEEDS_ATTENTION.txt` file appears in your output folder (and a notification on a Mac) saying what
 to do. NotebookLM's browser login expires now and then; fix it with `notebooklm login`.

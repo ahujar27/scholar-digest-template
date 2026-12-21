@@ -99,8 +99,53 @@ Close with the two papers most worth reading in full.
 If you set up with Claude Code, it asks for your research interests, format and length during setup. To change
 them later, edit `config.toml` in your copy and commit the change. The next weekly run uses the new settings.
 
+### Separate episodes for separate interests
+If you follow topics that don't belong in one podcast, put your alerts into **topic groups**. Each group gets its
+own NotebookLM notebook, its own episode and its own paper list, for example
+`Scholar Digest 2026-12-28 - Protein ML.mp3` and `Scholar Digest 2026-12-28 - Climate policy.mp3`. Add the groups
+at the **end** of `config.toml`:
+
+```toml
+[[group]]
+name = "Protein ML"
+alerts = ["protein folding", "AlphaFold"]     # pieces of your alert names, upper/lower case ignored
+day = "monday"
+research_interests = "I build ML models for protein structure."
+length = "long"
+
+[[group]]
+name = "Climate policy"
+alerts = ["carbon pricing", "emissions trading"]
+day = "wednesday"
+format = "brief"
+length = "short"
+```
+
+- **Matching:** an alert's name is the subject line of its email, e.g. *"protein folding" - new results*. Run
+  `python scholar_digest.py --dry-run --days 14` to list your alerts and see which group each one goes to.
+- **One episode per paper:** a paper is never in two episodes. If its alerts match several groups, it goes to the
+  group that matched more of them, or on a tie to the group listed first, so list your main interests first. Once a
+  paper has been in any episode, it never comes back in another.
+- **Days:** `day` sets which weekday a group's episode is made: `"tuesday"`, or `["monday", "thursday"]` for twice a
+  week. Groups without one use `digest.day` (default `"monday"`). Free NotebookLM allows only a few audio generations
+  a day, so spread the groups over different days.
+- **Per-group settings:** any `[audio]` setting (`format`, `length`, `language`, `research_interests`,
+  `instructions`) can be set inside a group. Anything you leave out comes from `[audio]`. Each group has its own
+  limit of `max_papers`.
+- **Alerts in no group** go to an extra episode called *Other*, made on `digest.day`. Rename it, or turn it off, with
+  `digest.other_group` (`""` leaves those papers out).
+- **Quiet weeks:** a group with fewer than `digest.min_papers_per_episode` papers (default 3) skips that episode and
+  adds the papers to its next one, but never waits longer than `digest.max_wait_days` (default 21).
+- **Failures:** episodes due on the same day are built at the same time. If one fails, the others are still
+  delivered, and the failed group tries the same papers again on its next run. `notebooklm.keep_notebooks` applies
+  to each group separately.
+- **Making one now:** on GitHub, *Actions → Weekly Scholar Digest → Run workflow*, and type a group name (or `all`)
+  in the *group* box. Locally: `python scholar_digest.py --group "Protein ML"`.
+
 ### Schedule
-To change the day or time, edit the `cron:` line in `.github/workflows/weekly.yml`. Times are in UTC.
+The workflow runs every day at 11:17 UTC and makes only the episodes due that day; on other days it stops within a
+minute or two. To change the **day** of an episode, edit `digest.day` or a group's `day` in `config.toml`. To change
+the **time**, edit the `cron:` line in `.github/workflows/weekly.yml` (times are UTC, and the weekday is the UTC one).
 
 ## How it works
 1. Reads your Scholar alert emails (read-only Gmail access) since the last run.

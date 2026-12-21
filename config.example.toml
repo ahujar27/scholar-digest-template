@@ -13,6 +13,11 @@ max_papers = 45                         # free NotebookLM allows 50 sources per 
 skip_seen = true                        # don't repeat papers that were in an earlier digest
 first_run_days = 7                      # how far back the very first run looks
 min_words_for_web_source = 250          # thinner pages (paywalls) fall back to the alert's abstract
+day = "monday"                          # weekday the digest is made (groups can pick their own `day`)
+# These three only matter if you set up topic groups (see [[group]] at the end of this file):
+other_group = "Other"                   # episode for papers whose alerts are in no group; "" = leave them out
+min_papers_per_episode = 3              # a group with fewer papers waits and adds them to next week's episode
+max_wait_days = 21                      # ...but never waits longer than this
 
 [share]
 # Your MAIN Google account. When the tool runs under a dedicated account (cloud setup),
@@ -42,3 +47,43 @@ its first author, and explain the question, the approach, the key result and why
 Say clearly when only the abstract was available.
 Close with three takeaways and the two or three papers most worth reading in full.
 """
+
+# --------------------------------------------------------------------------- #
+# Optional: topic groups. Each group gets its OWN notebook and its own episode,
+# so unrelated interests don't end up in one podcast. Leave these out for a
+# single weekly digest with everything.
+#
+# `alerts` are pieces of your alert names (the subject line of each Scholar
+# alert email, e.g. '"protein folding" - new results'), matched without caring
+# about upper/lower case. Run `python scholar_digest.py --dry-run --days 14`
+# to see your alert names and which group each one goes to.
+#
+# A paper is only ever in ONE episode. If it matches several groups, it goes to
+# the group that matched more of its alerts; on a tie, the group listed first
+# here. So put the groups you care most about first. Alerts in no group go to
+# the `other_group` episode (see [digest] above).
+#
+# Any [audio] setting (format, length, language, research_interests,
+# instructions) can be set per group; the rest come from [audio].
+#
+# `day` picks the weekday a group's episode is made, e.g. "tuesday", or a list
+# like ["monday", "thursday"] for twice a week. Groups without one (and "Other")
+# use digest.day. The free NotebookLM plan only allows a few audio generations a
+# day, so give groups different days rather than putting them all on one.
+#
+# Keep the groups at the END of this file: in TOML, every line after a
+# [[group]] heading belongs to that group.
+# --------------------------------------------------------------------------- #
+# [[group]]
+# name = "Protein ML"
+# alerts = ["protein folding", "AlphaFold"]
+# day = "monday"
+# research_interests = "I build ML models for protein structure."
+# length = "long"
+#
+# [[group]]
+# name = "Climate policy"
+# alerts = ["carbon pricing", "emissions trading"]
+# day = "wednesday"
+# format = "brief"
+# length = "short"

@@ -2,9 +2,14 @@ name: Weekly Scholar Digest
 
 on:
   schedule:
-    - cron: "17 11 * * 1"   # Mondays 11:17 UTC. Edit to taste (times are UTC)
+    # Every day at 11:17 UTC. Edit the time to taste (times are UTC). Which episodes are made on which
+    # weekday is set in config.toml (digest.day, and `day` in each [[group]]); other days stop early.
+    - cron: "17 11 * * *"
   workflow_dispatch:          # "Run workflow" button on GitHub
     inputs:
+      group:
+        description: "Group(s) to make now, comma-separated, or 'all' (leave blank = the ones scheduled for today)"
+        required: false
       days:
         description: "Look back N days (leave blank = everything since the last run)"
         required: false
@@ -23,7 +28,7 @@ concurrency:
 jobs:
   digest:
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 120          # several episodes can take a while
     steps:
       - uses: actions/checkout@v5
 
@@ -66,13 +71,15 @@ jobs:
           mkdir -p ~/.notebooklm/profiles/default
           printf '%s' "$NOTEBOOKLM_PROFILE_B64" | base64 -d | tar xzf - -C ~/.notebooklm/profiles/default
 
-      - name: Build this week's digest
+      - name: Build today's episodes
         if: steps.check.outputs.ready == 'true'
         env:
+          GROUP: ${{ inputs.group }}
           DAYS: ${{ inputs.days }}
           INCLUDE_SEEN: ${{ inputs.include_seen }}
         run: |
           args=(--output-dir out)
+          [ -n "$GROUP" ] && args+=(--group "$GROUP")
           [ -n "$DAYS" ] && args+=(--days "$DAYS")
           [ "$INCLUDE_SEEN" = "true" ] && args+=(--include-seen)
           python scholar_digest.py "${args[@]}"
