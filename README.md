@@ -68,6 +68,38 @@ Everything is in `config.toml`:
 | `digest.max_papers` | At most 45. Free NotebookLM allows 50 sources per notebook. Papers matching several of your alerts are kept first |
 | `notebooklm.keep_notebooks` | How many weekly notebooks to keep for chatting. Older ones are deleted |
 
+### Episode length and what the hosts focus on
+These are the same controls NotebookLM gives you when you customise an Audio Overview by hand.
+
+- **Length:** `audio.length` takes `short`, `default` or `long`, the same three choices NotebookLM offers. You
+  can't set an exact number of minutes, and the real length also depends on how many papers came in that week.
+- **Focus:** `audio.research_interests` and `audio.instructions` are sent to NotebookLM together as the
+  episode's custom instructions. Use `research_interests` for a sentence or two about your work. Rewrite
+  `instructions` to change what the hosts cover and how: skip review papers, spend most of the time on the top
+  three papers, aim for about 15 minutes, and so on. NotebookLM treats a time you ask for as a guide, not a limit.
+- **Style:** `audio.format` picks the kind of episode: `deep_dive` (a two-host conversation), `brief`,
+  `critique` or `debate`.
+
+For example:
+
+```toml
+[audio]
+format = "deep_dive"
+length = "default"
+research_interests = "I work on machine learning for protein structure. Emphasise methods papers and anything on AlphaFold-style models."
+instructions = """
+Open with a one-minute overview of this week's themes.
+Spend most of the episode on the three papers most relevant to my research interests, and explain each one's
+question, approach, key result and why it matters.
+Mention the rest briefly, grouped by theme. Skip review articles.
+Close with the two papers most worth reading in full.
+"""
+```
+
+If you set up with Claude Code, it asks for your research interests, format and length during setup. To change
+them later, edit `config.toml` in your copy and commit the change. The next weekly run uses the new settings.
+
+### Schedule
 To change the day or time, edit the `cron:` line in `.github/workflows/weekly.yml`. Times are in UTC.
 
 ## How it works
