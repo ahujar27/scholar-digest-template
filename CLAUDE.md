@@ -27,7 +27,8 @@ Run `gh repo view --json nameWithOwner,isTemplate,visibility` (and `gh auth stat
 1. The user creates the digest Gmail account.
 2. The user sets up forwarding, or re-creates their alerts, and forwards a few recent alerts by hand.
 3. Google Cloud OAuth client, signed in as the digest account. Wait until `credentials.json` is in the folder, and
-   make sure they clicked **Publish app**.
+   make sure they clicked **Publish app**. If Publish is greyed out, the Branding page is missing the home page or
+   privacy policy URL (CLOUD.md step 3.4 lists what to enter; no logo).
 4. Create `config.toml` from `config.example.toml`. Ask for: the main Gmail address (`[share] email`), research
    interests, and audio format/length (defaults: deep_dive, long). Leave `output_dir` alone (the workflow passes
    `--output-dir out`). Then run `rm -f token.json && python scholar_digest.py --setup`, telling them to choose the

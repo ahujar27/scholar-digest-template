@@ -47,11 +47,24 @@ Forwarding only applies to new emails. Forward a few recent alerts by hand so yo
 Do this **signed in as the digest account**. It's free and needs no billing.
 1. Open <https://console.cloud.google.com/> → project picker → **New project** (name it `scholar-digest`).
 2. **APIs & Services → Library**: enable **Gmail API**, then **Google Drive API**.
-3. **Google Auth Platform** → *Get started*: give the app a name (e.g. "Scholar Digest"), pick your email, choose
-   *Audience: External*, and finish.
-4. **Clients → Create client → Desktop app → Create → Download JSON.** Rename the file to `credentials.json` and put it
+3. **Google Auth Platform** → *Get started*: give the app a name (e.g. "Scholar Digest"), pick the digest email,
+   choose *Audience: External*, and finish.
+4. **Branding**: Google won't let you publish until this page has an app name, a support email, a **home page** and
+   a **privacy policy** link. They just need to be public pages (your own repo is private, so use the shared
+   template's page):
+   - *User support email* and *Developer contact information*: the digest address
+   - *Application home page*: <https://github.com/ahujar27/scholar-digest-template>
+   - *Application privacy policy link*: <https://github.com/ahujar27/scholar-digest-template#readme>
+   - *Authorized domains* → *Add domain*: `github.com`
+   - Leave *App logo* empty: uploading one makes Google require a full app review.
+
+   Click **Save** at the bottom.
+5. **Clients → Create client → Desktop app → Create → Download JSON.** Rename the file to `credentials.json` and put it
    in the project folder. `.gitignore` keeps it out of git.
-5. **Audience → Publish app → Confirm.** Without this, Google expires the sign-in every 7 days.
+6. **Audience → Publish app → Confirm** (reload the page first if the button is greyed out). The status should say
+   *In production*. If Google mentions verification, ignore it and don't submit anything: it only means you'll
+   click past a "Google hasn't verified this app" screen in step 4. Without publishing, Google expires the sign-in
+   every 7 days.
 
 The tool only asks for **read-only** Gmail access and access to **Drive files it creates itself**.
 
