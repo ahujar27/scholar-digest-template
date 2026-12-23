@@ -1,6 +1,6 @@
 # Setup guide (cloud, GitHub Actions)
 
-Your computer is only needed **once**, for these steps. After that, GitHub runs the digest every Monday.
+Your computer is only needed **once**, for these steps. After that, GitHub makes your digest every week.
 If you're using Claude Code, it walks you through all of this (see CLAUDE.md).
 
 ```
@@ -68,16 +68,62 @@ Do this **signed in as the digest account**. It's free and needs no billing.
 
 The tool only asks for **read-only** Gmail access and access to **Drive files it creates itself**.
 
-## 4. Sign the digest account in
+## 4. Fill in your settings and sign in
+
+### 4a. Create your settings file
+In the project folder (the one with `scholar_digest.py` in it), run this **once**:
 ```bash
-cp config.example.toml config.toml          # then edit: set [share] email = your MAIN Gmail address
+cp config.example.toml config.toml
+```
+This makes **`config.toml`**, the file with all your settings. **Always edit `config.toml`, not
+`config.example.toml`**: the example is only a starting point, and the tool never reads it. (Running the command
+again later would overwrite your settings.)
+
+Open `config.toml` in any text editor (VS Code, Notepad, TextEdit, `nano config.toml`), change these and save:
+
+| Find this section | Change this | To |
+|---|---|---|
+| `[share]` | `email = ""` | your **main** Gmail address, inside the quotes |
+| `[audio]` | `research_interests = ""` | a sentence or two about your work, inside the quotes |
+| `[audio]` | `format` and `length` | optional: the choices are listed next to each one |
+
+### 4b. Sign the digest account in
+```bash
 python scholar_digest.py --setup            # browser opens. Choose the DIGEST account.
                                             # On "Google hasn't verified this app": Advanced → Go to Scholar Digest
 notebooklm login --master-token --account yourname.digest@gmail.com
 notebooklm auth check
 python scholar_digest.py --dry-run --days 14   # should list papers from the forwarded alerts
 ```
-While you're in `config.toml`, add a sentence to `research_interests` and pick a `format` and `length`.
+
+### 4c. Optional: separate podcasts for separate topics
+Skip this if you want one weekly podcast with everything. Otherwise you make **topic groups**, and each one gets its
+own podcast.
+
+1. Look at the top of the dry run's output. **Alerts found** lists the exact names of your alerts.
+2. Open `config.toml` and scroll to the **very bottom**. There are two example groups there, with a `#` at the start of
+   every line. The `#` means the tool ignores that line.
+3. **Below** those examples, on new lines at the end of the file, paste this once per topic, **without** any `#` at the
+   start, and fill in your own values:
+   ```toml
+   [[group]]
+   name = "Protein ML"                          # the podcast's name: anything you like
+   alerts = ["protein folding", "AlphaFold"]    # a word or phrase from each alert's name
+   day = "monday"                               # the weekday to make it
+   research_interests = "I build ML models for protein structure."
+   ```
+   - Each entry in `alerts` only needs to be a piece of the alert's name, but it must appear there exactly as written
+     (upper or lower case doesn't matter). If the alert's name has quotation marks in it, leave them out.
+   - Give each group a different `day`: free NotebookLM only makes a few podcasts a day.
+   - Put your most important group first. A paper that fits two groups equally goes to the first one.
+   - Keep the groups at the very end of the file. A setting typed below a group is treated as part of that group.
+4. Save, then check it:
+   ```bash
+   python scholar_digest.py --dry-run --days 14
+   ```
+   Each alert now shows an arrow to its group. Alerts that match none go to a podcast called *Other*.
+
+The README's *Separate episodes for separate interests* section lists everything a group can change.
 
 ## 5. Upload the sign-ins to your repo as encrypted secrets
 ```bash
@@ -89,17 +135,25 @@ bash cloud/push_secrets.sh                  # Windows: run in Git Bash
 ```bash
 gh workflow run weekly.yml -f days=14 && sleep 5 && gh run watch
 ```
-Or on GitHub: **Actions → Weekly Scholar Digest → Run workflow**, with `14` in "days". A run takes about 10–20 minutes. Then check:
+If you made topic groups, add `-f group="Protein ML"` (one of your own group names) after `-f days=14`. Without it,
+only the groups due today are made, which may be none.
+
+Or on GitHub: **Actions → Weekly Scholar Digest → Run workflow**, with `14` in "days" and, if you use groups, a group
+name in "group". A run takes about 10–20 minutes. Then check:
 - **Google Drive → Shared with me → Scholar Digests** in your *main* account (drag it into My Drive to keep it handy),
 - the notebook is shared with your main account in NotebookLM,
 - the run page on GitHub shows the paper list, and the MP3 is attached to the run for 30 days.
 
-You're done. It runs every Monday at 11:17 UTC. To change that, edit `cron:` in `.github/workflows/weekly.yml`.
+You're done. GitHub checks every day at 11:17 UTC and makes whatever is due: Mondays, unless you change `day` in
+`config.toml` (under `[digest]`, or in a group). To change the time, edit `cron:` in `.github/workflows/weekly.yml`.
 You can now delete the local `token.json` and the `~/.notebooklm` folder; GitHub keeps the encrypted copies.
 
 ---
 
 ## Day to day
+- **To change your settings or groups later,** edit `config.toml` in the project folder, save, then run
+  `git pull && git add config.toml && git commit -m "Update settings" && git push`. Or edit `config.toml` on your repo's
+  GitHub page: open the file, click the pencil, then *Commit changes*. The next run uses the new settings.
 - **When something breaks,** GitHub emails you that the run failed. Open the run log to see why:
   - *NotebookLM auth error:* `notebooklm login --master-token --account …`, then `bash cloud/push_secrets.sh`
   - *Gmail/Drive auth error:* `rm token.json && python scholar_digest.py --setup` (as the digest account), then `bash cloud/push_secrets.sh`
