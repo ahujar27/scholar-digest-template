@@ -1,23 +1,11 @@
-# Your Scholar Digest settings. Change the text inside the quotes, then save.
-# Anything after a # is just a note.
+# Your podcasts. Each [[group]] block makes one.
+# Want one podcast? Keep one block. Want more? Copy the whole block and paste it underneath.
+# Change the text inside the quotes, then save. Anything after a # is just a note.
 
-# ===== 1. EDIT THESE =====
-
-[audio]
-research_interests = ""       # a sentence or two about your work
+[[group]]
+name = "My papers"            # what to call this podcast
+alerts = ["all"]              # "all", or words from your alerts' names, like ["radiomics", "cfDNA"]
+day = "monday"                # the day it's made
+research_interests = ""       # a sentence or two about what you care about
 length = "long"               # short, default or long
 format = "deep_dive"          # deep_dive, brief, critique or debate
-
-[digest]
-day = "monday"                # the day your podcast is made
-
-
-# ===== 2. OPTIONAL: a separate podcast for each topic =====
-# Delete the "# " at the start of the five lines below and fill them in.
-# For another topic, copy the five lines and paste them underneath.
-
-# [[group]]
-# name = "My topic"
-# alerts = ["word from an alert's name", "word from another alert"]
-# day = "tuesday"
-# research_interests = "What you care about in this topic"

@@ -81,8 +81,8 @@ This makes **`config.toml`**, the file with all your settings. **Always edit `co
 `config.example.toml`**: the example is only a starting point, and the tool never reads it. (Running the command
 again later would overwrite your settings.)
 
-Open `config.toml` in any text editor (VS Code, Notepad, TextEdit, `nano config.toml`), fill in the part marked
-**1. EDIT THESE**, and save. The choices are listed next to each setting.
+Open `config.toml` in any text editor (VS Code, Notepad, TextEdit, `nano config.toml`), fill in the block, and save. The
+choices are next to each setting. As it comes, it makes one podcast covering all your alerts.
 
 ### 4b. Sign the digest account in
 ```bash
@@ -93,34 +93,17 @@ notebooklm auth check
 python scholar_digest.py --dry-run --days 14   # should list papers from the forwarded alerts
 ```
 
-### 4c. Optional: separate podcasts for separate topics
-Skip this if you want one weekly podcast with everything. Otherwise you make **topic groups**, and each one gets its
-own podcast.
+### 4c. Optional: more than one podcast
+Skip this if one podcast covering everything is fine.
 
-1. Look at the top of the dry run's output. **Alerts found** lists the exact names of your alerts.
-2. Open `config.toml` and go to the part marked **2. OPTIONAL**, at the bottom. Delete the `# ` at the start of its last
-   five lines (a `#` makes the tool ignore a line).
-3. Fill them in with your own values, so they look like this. For another topic, copy the five lines and paste them
-   underneath:
-   ```toml
-   [[group]]
-   name = "Protein ML"                          # the podcast's name: anything you like
-   alerts = ["protein folding", "AlphaFold"]    # a word or phrase from each alert's name
-   day = "monday"                               # the weekday to make it
-   research_interests = "I build ML models for protein structure."
-   ```
-   - Each entry in `alerts` only needs to be a piece of the alert's name, but it must appear there exactly as written
-     (upper or lower case doesn't matter). If the alert's name has quotation marks in it, leave them out.
-   - Give each group a different `day`: free NotebookLM only makes a few podcasts a day.
-   - Put your most important group first. A paper that fits two groups equally goes to the first one.
-   - Keep the groups at the very end of the file. A setting typed below a group is treated as part of that group.
-4. Save, then check it:
-   ```bash
-   python scholar_digest.py --dry-run --days 14
-   ```
-   Each alert now shows an arrow to its group. Alerts that match none go to a podcast called *Other*.
+1. The top of the dry run's output, **Alerts found**, lists the names of your alerts.
+2. In `config.toml`, copy the whole `[[group]]` block and paste it underneath, once per extra podcast.
+3. In each block, give it its own `name` and `day`, and change `alerts` to a word or phrase from each alert it should
+   cover, for example `alerts = ["protein folding", "AlphaFold"]`. If an alert's name has quotation marks in it, leave
+   them out. One block can keep `["all"]`: it gets whatever the others don't list.
+4. Save, and run `python scholar_digest.py --dry-run --days 14` again. Each alert now shows an arrow to its podcast.
 
-The README's *Separate episodes for separate interests* section lists everything a group can change.
+The README's *Customising* section explains every setting.
 
 ## 5. Upload the sign-ins to your repo as encrypted secrets
 ```bash
@@ -130,19 +113,19 @@ bash cloud/push_secrets.sh                  # Windows: run in Git Bash
 
 ## 6. Test it
 ```bash
-gh workflow run weekly.yml -f days=14 && sleep 5 && gh run watch
+gh workflow run weekly.yml -f group="My papers" -f days=14 && sleep 5 && gh run watch
 ```
-If you made topic groups, add `-f group="Protein ML"` (one of your own group names) after `-f days=14`. Without it,
-only the groups due today are made, which may be none.
+Replace `My papers` with one of your podcasts' names from `config.toml`. Without a name, only podcasts due today are
+made, which may be none.
 
-Or on GitHub: **Actions → Weekly Scholar Digest → Run workflow**, with `14` in "days" and, if you use groups, a group
-name in "group". A run takes about 10–20 minutes. Then check:
+Or on GitHub: **Actions → Weekly Scholar Digest → Run workflow**, with the podcast's name in "group" and `14` in "days".
+A run takes about 10–20 minutes. Then check:
 - signed in as the **digest account**, <https://drive.google.com> has a **Scholar Digests** folder with the MP3 and paper list,
 - signed in as the **digest account**, <https://notebooklm.google.com> has the new notebook,
 - the run page on GitHub shows the paper list, and the MP3 is attached to the run for 30 days.
 
-You're done. GitHub checks every day at 11:17 UTC and makes whatever is due: Mondays, unless you change `day` in
-`config.toml` (under `[digest]`, or in a group). To change the time, edit `cron:` in `.github/workflows/weekly.yml`.
+You're done. GitHub checks every day at 11:17 UTC and makes whatever is due, on each podcast's `day` in
+`config.toml`. To change the time, edit `cron:` in `.github/workflows/weekly.yml`.
 You can now delete the local `token.json` and the `~/.notebooklm` folder; GitHub keeps the encrypted copies.
 
 ---

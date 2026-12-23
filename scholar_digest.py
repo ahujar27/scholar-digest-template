@@ -321,7 +321,8 @@ class Group:
     name: str                          # "" = the single digest you get with no [[group]] in config.toml
     patterns: list[str]                # lower-case pieces of alert names
     audio: dict                        # [audio] settings with this group's overrides
-    catch_all: bool = False            # takes papers that no other group matched
+    catch_all: bool = False            # takes papers that no other group matched (alerts = ["all"], or "Other")
+    only: bool = False                 # the single podcast: nothing else to split papers with
     days: list[str] = field(default_factory=lambda: ["monday"])  # which weekdays its episode is made
     papers: list[Paper] = field(default_factory=list)
     dropped: list[Paper] = field(default_factory=list)
@@ -344,17 +345,23 @@ def load_groups(cfg: dict) -> list[Group]:
             sys.exit("Every [[group]] in config.toml needs a name.")
         if any(x.name.lower() == name.lower() for x in groups):
             sys.exit(f"Two groups in config.toml are both called {name!r}.")
-        patterns = [str(s).strip().lower() for s in g.get("alerts", []) if str(s).strip()]
+        alerts = g.get("alerts", [])
+        alerts = [alerts] if isinstance(alerts, str) else alerts
+        patterns = [str(s).strip().lower() for s in alerts if str(s).strip()]
         if not patterns:
-            sys.exit(f"Group {name!r} in config.toml has no alerts listed.")
+            sys.exit(f"Group {name!r} in config.toml has no alerts listed. For all of them, write alerts = [\"all\"].")
+        everything = "all" in patterns
+        if everything and any(x.catch_all for x in groups):
+            sys.exit("Only one group in config.toml can have alerts = [\"all\"].")
         audio = {**cfg["audio"], **{k: g[k] for k in AUDIO_KEYS if k in g}}
         days = parse_days(g["day"], f"group {name!r}") if "day" in g else default_days
-        groups.append(Group(name, patterns, audio, days=days))
+        groups.append(Group(name, [] if everything else patterns, audio, catch_all=everything, days=days))
     if not groups:  # no groups configured: one digest with everything, as before
-        return [Group("", [], dict(cfg["audio"]), catch_all=True, days=default_days)]
+        return [Group("", [], dict(cfg["audio"]), catch_all=True, only=True, days=default_days)]
     other = str(cfg["digest"].get("other_group", "Other")).strip()
-    if other and all(x.name.lower() != other.lower() for x in groups):
+    if other and not any(x.catch_all or x.name.lower() == other.lower() for x in groups):
         groups.append(Group(other, [], dict(cfg["audio"]), catch_all=True, days=default_days))
+    groups[0].only = len(groups) == 1
     return groups
 
 
@@ -427,10 +434,12 @@ def index_document(papers: list[Paper], label: str) -> str:
 def build_instructions(g: Group) -> str:
     a = g.audio
     text = a["instructions"].strip()
-    if g.name and not g.catch_all:
+    if g.only:
+        pass  # one podcast: there are no other topics to mention
+    elif not g.catch_all:
         text += (f"\n\nThis episode covers only the listener's \"{g.name}\" topic. "
                  "Other topics get their own episodes, so don't mention them.")
-    elif g.name:
+    else:
         text += ("\n\nThis episode collects the papers that didn't fit the listener's other topics, "
                  "so expect a mix. Group them by theme as best you can.")
     if a.get("research_interests"):
@@ -551,7 +560,7 @@ def notify(title: str, message: str) -> None:
 
 def print_dry_run(groups: list[Group], selected: list[Group], papers: list[Paper], left_out: list[Paper],
                   today: str) -> None:
-    grouped = bool(groups[0].name)
+    grouped = not groups[0].only
     catch = next((g for g in groups if g.catch_all), None)
     alerts = sorted({a for p in papers for a in p.alerts})
     print("Alerts found" + (", and the group each one goes to:" if grouped else ":"))
@@ -644,10 +653,9 @@ def main() -> None:
 
         # ---- 2. split into groups -------------------------------------------
         left_out = assign_papers(groups, papers)
-        grouped = bool(groups[0].name)
         skip_seen = cfg["digest"].get("skip_seen", True) and not args.include_seen
         cap = cfg["digest"].get("max_papers", 45)
-        min_papers = cfg["digest"].get("min_papers_per_episode", 3) if grouped else 1
+        min_papers = cfg["digest"].get("min_papers_per_episode", 3) if not groups[0].only else 1
         max_wait = cfg["digest"].get("max_wait_days", 21) * 86400
         now = int(time.time())
         for g in selected:

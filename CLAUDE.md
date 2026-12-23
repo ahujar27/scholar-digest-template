@@ -29,20 +29,17 @@ Run `gh repo view --json nameWithOwner,isTemplate,visibility` (and `gh auth stat
 3. Google Cloud OAuth client, signed in as the digest account. Wait until `credentials.json` is in the folder, and
    make sure they clicked **Publish app**. If Publish is greyed out, the Branding page is missing the home page or
    privacy policy URL (CLOUD.md step 3.4 lists what to enter; no logo).
-4. Create `config.toml` from `config.example.toml`. Ask for: research
-   interests, and audio format/length (defaults: deep_dive, long). Leave `output_dir` alone (the workflow passes
-   `--output-dir out`). Then run `rm -f token.json && python scholar_digest.py --setup`, telling them to choose the
-   DIGEST account and to click "Advanced → Go to …" on the unverified-app screen. Then
-   `notebooklm login --master-token --account <digest email>`, `notebooklm auth check`, and
-   `python scholar_digest.py --dry-run --days 14`. If no papers show up, check `gmail_query` and that forwarded
-   alerts arrived. The dry run lists the alert names: ask whether any interests should be separate episodes, and
-   if so add `[[group]]` sections at the END of `config.toml` (see README "Separate episodes"), most important
-   first (a paper goes to only one group, ties go to the first). Ask which weekday each group's episode should be
-   made, and spread them over different days (free NotebookLM audio limits). Dry-run again to check each alert
-   lands in the right group.
+4. Create `config.toml` from `config.example.toml`. Every `[[group]]` block is one podcast; the example has one, with
+   `alerts = ["all"]`. Ask for: research interests, and audio format/length (defaults: deep_dive, long). Then run
+   `rm -f token.json && python scholar_digest.py --setup`, telling them to choose the DIGEST account and to click
+   "Advanced → Go to …" on the unverified-app screen. Then `notebooklm login --master-token --account <digest email>`,
+   `notebooklm auth check`, and `python scholar_digest.py --dry-run --days 14`. If no papers show up, check that alert
+   emails arrived. The dry run lists the alert names: ask whether any interests should be separate podcasts, and if so
+   add a block for each (see README "Customising"), most important first, on different days (free NotebookLM audio
+   limits). Dry-run again to check each alert lands in the right one.
 5. Commit `config.toml`, push, then `bash cloud/push_secrets.sh`.
-6. Ask before triggering a run (it uses one NotebookLM audio generation per episode): `gh workflow run weekly.yml -f days=14`
-   (with groups, add `-f group=<one group name>` to test a single episode), then `gh run watch`. When it succeeds,
+6. Ask before triggering a run (it uses one NotebookLM audio generation per episode): `gh workflow run weekly.yml
+   -f group="<one group name>" -f days=14` (without a group, only those due today are made), then `gh run watch`. When it succeeds,
    show them where the Drive folder and notebook appear in the digest account. The workflow runs daily at 11:17 UTC
    and makes only the episodes due that day; ask whether that time suits them, and if not, convert their preferred
    time to UTC and edit `cron:` (remember the weekday in config.toml is the UTC weekday).

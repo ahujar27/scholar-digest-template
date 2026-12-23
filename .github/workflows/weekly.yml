@@ -3,7 +3,7 @@ name: Weekly Scholar Digest
 on:
   schedule:
     # Every day at 11:17 UTC. Edit the time to taste (times are UTC). Which episodes are made on which
-    # weekday is set in config.toml (digest.day, and `day` in each [[group]]); other days stop early.
+    # weekday is set in config.toml (`day` in each [[group]]); other days stop early.
     - cron: "17 11 * * *"
   workflow_dispatch:          # "Run workflow" button on GitHub
     inputs:
