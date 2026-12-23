@@ -6,6 +6,6 @@
 name = "My papers"            # what to call this podcast
 alerts = ["all"]              # "all", or words from your alerts' names, like ["radiomics", "cfDNA"]
 day = "monday"                # the day it's made
-research_interests = ""       # a sentence or two about what you care about
+research_interests = ""       # the focus of the podcast: a sentence or two on what the hosts should emphasise
 length = "long"               # short, default or long
 format = "deep_dive"          # deep_dive, brief, critique or debate
