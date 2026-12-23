@@ -17,8 +17,8 @@ Run `gh repo view --json nameWithOwner,isTemplate,visibility` (and `gh auth stat
 ## Ground rules
 - Never ask for, display, `cat` or echo a password, `token.json`, `credentials.json`, or anything under
   `~/.notebooklm`. Secrets only travel through `cloud/push_secrets.sh`, which pipes them into `gh secret set`.
-- Every sign-in that ends up on GitHub belongs to the **digest** account, never the user's main account. The main
-  account only appears as `[share] email` in config.toml.
+- Every sign-in that ends up on GitHub belongs to the **digest** account, never the user's main account. The
+  digest account stands alone: don't ask for the main account's address or put it in config.toml.
 - Don't change any of the user's other repos.
 - Before running `git push`, check with `git status --ignored` that no credential files are staged.
 
@@ -29,7 +29,7 @@ Run `gh repo view --json nameWithOwner,isTemplate,visibility` (and `gh auth stat
 3. Google Cloud OAuth client, signed in as the digest account. Wait until `credentials.json` is in the folder, and
    make sure they clicked **Publish app**. If Publish is greyed out, the Branding page is missing the home page or
    privacy policy URL (CLOUD.md step 3.4 lists what to enter; no logo).
-4. Create `config.toml` from `config.example.toml`. Ask for: the main Gmail address (`[share] email`), research
+4. Create `config.toml` from `config.example.toml`. Ask for: research
    interests, and audio format/length (defaults: deep_dive, long). Leave `output_dir` alone (the workflow passes
    `--output-dir out`). Then run `rm -f token.json && python scholar_digest.py --setup`, telling them to choose the
    DIGEST account and to click "Advanced → Go to …" on the unverified-app screen. Then
@@ -43,7 +43,7 @@ Run `gh repo view --json nameWithOwner,isTemplate,visibility` (and `gh auth stat
 5. Commit `config.toml`, push, then `bash cloud/push_secrets.sh`.
 6. Ask before triggering a run (it uses one NotebookLM audio generation per episode): `gh workflow run weekly.yml -f days=14`
    (with groups, add `-f group=<one group name>` to test a single episode), then `gh run watch`. When it succeeds,
-   show them where the Drive folder and notebook appear in their main account. The workflow runs daily at 11:17 UTC
+   show them where the Drive folder and notebook appear in the digest account. The workflow runs daily at 11:17 UTC
    and makes only the episodes due that day; ask whether that time suits them, and if not, convert their preferred
    time to UTC and edit `cron:` (remember the weekday in config.toml is the UTC weekday).
 

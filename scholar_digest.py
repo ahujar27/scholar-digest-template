@@ -236,7 +236,7 @@ def fetch_from_eml(folder: Path) -> list[Paper]:
     return papers
 
 
-def upload_to_drive(creds, folder_name: str, files: list[Path], share_with: str = "") -> None:
+def upload_to_drive(creds, folder_name: str, files: list[Path]) -> None:
     from googleapiclient.discovery import build
     from googleapiclient.http import MediaFileUpload
 
@@ -250,12 +250,6 @@ def upload_to_drive(creds, folder_name: str, files: list[Path], share_with: str 
         folder_id = svc.files().create(
             body={"name": folder_name, "mimeType": "application/vnd.google-apps.folder"}, fields="id"
         ).execute()["id"]
-        if share_with:  # new folder: share it once with your main account
-            svc.permissions().create(
-                fileId=folder_id, sendNotificationEmail=False,
-                body={"type": "user", "role": "reader", "emailAddress": share_with},
-            ).execute()
-            log.info("Shared Drive folder %r with %s", folder_name, share_with)
     for f in files:
         media = MediaFileUpload(str(f), resumable=True)
         svc.files().create(body={"name": f.name, "parents": [folder_id]}, media_body=media, fields="id").execute()
@@ -456,13 +450,6 @@ async def make_audio(cfg: dict, g: Group, label: str, out_mp3: Path, sem: asynci
         await client.artifacts.download_audio(nb.id, str(out_mp3))
         log.info("[%s] Saved %s", tag, out_mp3)
 
-        share_with = cfg.get("share", {}).get("email", "").strip()
-        if share_with:
-            try:
-                await client.sharing.add_user(nb.id, share_with, notify=False)
-                log.info("[%s] Shared notebook with %s", tag, share_with)
-            except Exception as e:  # sharing is a nice-to-have; don't fail the digest
-                log.warning("[%s] Could not share notebook with %s: %s", tag, share_with, e)
         return nb.id
 
 
@@ -659,8 +646,7 @@ def main() -> None:
         # ---- 4. Drive --------------------------------------------------------
         if done and cfg.get("drive", {}).get("upload") and creds is not None:
             upload_to_drive(creds, cfg["drive"].get("folder_name", "Scholar Digests"),
-                            [f for _, mp3, md in done for f in (mp3, md)],
-                            share_with=cfg.get("share", {}).get("email", "").strip())
+                            [f for _, mp3, md in done for f in (mp3, md)])
 
         # ---- 5. remember what we did, group by group -------------------------
         # a failed group keeps its old state, so its next run looks at the same emails again

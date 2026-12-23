@@ -4,7 +4,7 @@
 
 Every Monday it collects the past week's Google Scholar alert emails and removes duplicates and papers you've
 already heard about. It loads the papers into a NotebookLM notebook and has NotebookLM's Audio Overview hosts talk
-you through them. The MP3 and a linked list of the papers land in your Google Drive, and you can chat with that
+you through them. The MP3 and a linked list of the papers land in Google Drive, and you can chat with that
 week's papers in NotebookLM.
 
 It runs free on GitHub Actions, so your computer doesn't need to be on.
@@ -44,14 +44,15 @@ On *your* new repo's page: **Code → Download ZIP** and unzip it. If you use gi
 
 > Set this up following CLAUDE.md.
 
-It installs everything, asks a few questions (your email, your research interests, the podcast style), and tells
+It installs everything, asks a few questions (your research interests, the podcast style), and tells
 you when to click through things in your browser. You'll do the browser parts yourself: creating the new Gmail,
 the Google Cloud step and the sign-ins. Claude Code never needs your passwords.
 
 **By hand:** follow **[CLOUD.md](CLOUD.md)** step by step.
 
 ### 4. Done
-Each Monday, a **Scholar Digests** folder shows up under *Shared with me* in your Google Drive with a new episode.
+Each week, a new episode lands in the **Scholar Digests** folder in the digest account's Google Drive. Sign in to that
+account to listen, or to chat with the week's papers in NotebookLM.
 If a run ever fails, GitHub emails you, and CLOUD.md explains the usual fixes.
 
 ---
@@ -152,7 +153,7 @@ the **time**, edit the `cron:` line in `.github/workflows/weekly.yml` (times are
 2. Pulls out each paper's title, authors, link and snippet, and merges duplicates across alerts.
 3. Creates a NotebookLM notebook. Each paper's web page becomes a source. When the page is paywalled or empty, it
    uses the abstract from the alert instead. An index of the whole week is always added.
-4. Generates an Audio Overview, then saves the MP3 and paper list to Drive and shares the notebook with your main account.
+4. Generates an Audio Overview, then saves the MP3 and paper list to the digest account's Drive.
 5. Remembers which papers it covered, so you never hear the same one twice.
 
 ## Running it on your own computer instead

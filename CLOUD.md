@@ -4,17 +4,17 @@ Your computer is only needed **once**, for these steps. After that, GitHub makes
 If you're using Claude Code, it walks you through all of this (see CLAUDE.md).
 
 ```
-your main Gmail ──(forwarding filter)──► digest Gmail account
+Google Scholar alerts ──► digest Gmail account
                                               │
 GitHub Actions (weekly, your private repo) ───┤ reads alerts
                                               ▼
-                  NotebookLM (digest account) ──► MP3 + paper list ──► Drive folder shared with your main account
-                                                               └──► notebook shared with your main account
+                  NotebookLM (digest account) ──► notebook, MP3 + paper list ──► Google Drive (digest account)
 ```
 
 **Why a separate account?** Running without a browser takes a long-lived NotebookLM login token, which the library
 describes as full access to the account it belongs to. So everything stored on GitHub belongs to a throwaway account
-that holds nothing but your alerts and digests. Your main account's logins never leave your computer.
+that holds nothing but your alerts and digests. Your main Google account isn't connected to it: the tool never signs
+in to it or asks for its address. You listen by signing in to the digest account.
 
 ---
 
@@ -35,13 +35,15 @@ Make a new free Gmail account, e.g. `yourname.digest@gmail.com`, and open <https
 
 ## 2. Get your Scholar alerts into it
 Pick one:
-- **Forward them (keeps your existing alerts).** In your **main** Gmail: ⚙️ → *See all settings* → *Forwarding and
+- **Create the alerts in the digest account (simplest).** Go to <https://scholar.google.com/scholar_alerts> while signed
+  in as the digest account and create them there.
+- **Or forward existing alerts from another Gmail account.** In that account: ⚙️ → *See all settings* → *Forwarding and
   POP/IMAP* → *Add a forwarding address* → the digest address. Confirm with the code that arrives in the digest
   account. Then create a filter: search `from:scholaralerts-noreply@google.com` → *Create filter* →
   *Forward it to* the digest address.
-- **Or** re-create your alerts at <https://scholar.google.com/scholar_alerts> while signed in as the digest account.
 
-Forwarding only applies to new emails. Forward a few recent alerts by hand so your first test run has something to work with.
+New alerts only arrive once Scholar finds something new, and forwarding only applies to new emails. If you have recent
+alert emails in another account, forward a few by hand so your first test run has something to work with.
 
 ## 3. Let the tool read Gmail and write to Drive (Google Cloud, ~10 min)
 Do this **signed in as the digest account**. It's free and needs no billing.
@@ -83,7 +85,6 @@ Open `config.toml` in any text editor (VS Code, Notepad, TextEdit, `nano config.
 
 | Find this section | Change this | To |
 |---|---|---|
-| `[share]` | `email = ""` | your **main** Gmail address, inside the quotes |
 | `[audio]` | `research_interests = ""` | a sentence or two about your work, inside the quotes |
 | `[audio]` | `format` and `length` | optional: the choices are listed next to each one |
 
@@ -140,8 +141,8 @@ only the groups due today are made, which may be none.
 
 Or on GitHub: **Actions → Weekly Scholar Digest → Run workflow**, with `14` in "days" and, if you use groups, a group
 name in "group". A run takes about 10–20 minutes. Then check:
-- **Google Drive → Shared with me → Scholar Digests** in your *main* account (drag it into My Drive to keep it handy),
-- the notebook is shared with your main account in NotebookLM,
+- signed in as the **digest account**, <https://drive.google.com> has a **Scholar Digests** folder with the MP3 and paper list,
+- signed in as the **digest account**, <https://notebooklm.google.com> has the new notebook,
 - the run page on GitHub shows the paper list, and the MP3 is attached to the run for 30 days.
 
 You're done. GitHub checks every day at 11:17 UTC and makes whatever is due: Mondays, unless you change `day` in
