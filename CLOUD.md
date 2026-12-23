@@ -81,12 +81,8 @@ This makes **`config.toml`**, the file with all your settings. **Always edit `co
 `config.example.toml`**: the example is only a starting point, and the tool never reads it. (Running the command
 again later would overwrite your settings.)
 
-Open `config.toml` in any text editor (VS Code, Notepad, TextEdit, `nano config.toml`), change these and save:
-
-| Find this section | Change this | To |
-|---|---|---|
-| `[audio]` | `research_interests = ""` | a sentence or two about your work, inside the quotes |
-| `[audio]` | `format` and `length` | optional: the choices are listed next to each one |
+Open `config.toml` in any text editor (VS Code, Notepad, TextEdit, `nano config.toml`), fill in the part marked
+**1. EDIT THESE**, and save. The choices are listed next to each setting.
 
 ### 4b. Sign the digest account in
 ```bash
@@ -102,10 +98,10 @@ Skip this if you want one weekly podcast with everything. Otherwise you make **t
 own podcast.
 
 1. Look at the top of the dry run's output. **Alerts found** lists the exact names of your alerts.
-2. Open `config.toml` and scroll to the **very bottom**. There are two example groups there, with a `#` at the start of
-   every line. The `#` means the tool ignores that line.
-3. **Below** those examples, on new lines at the end of the file, paste this once per topic, **without** any `#` at the
-   start, and fill in your own values:
+2. Open `config.toml` and go to the part marked **2. OPTIONAL**, at the bottom. Delete the `# ` at the start of its last
+   five lines (a `#` makes the tool ignore a line).
+3. Fill them in with your own values, so they look like this. For another topic, copy the five lines and paste them
+   underneath:
    ```toml
    [[group]]
    name = "Protein ML"                          # the podcast's name: anything you like

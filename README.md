@@ -58,7 +58,8 @@ If a run ever fails, GitHub emails you, and CLOUD.md explains the usual fixes.
 ---
 
 ## Customising
-Everything is in `config.toml`:
+Everything is in `config.toml`. It starts with just the settings most people change; add any other setting below to it
+under its section heading, e.g. `max_papers` under `[digest]`:
 
 | Setting | What it does |
 |---|---|
@@ -68,6 +69,22 @@ Everything is in `config.toml`:
 | `audio.instructions` | What the hosts should cover and how |
 | `digest.max_papers` | At most 45. Free NotebookLM allows 50 sources per notebook. Papers matching several of your alerts are kept first |
 | `notebooklm.keep_notebooks` | How many weekly notebooks to keep for chatting. Older ones are deleted |
+
+### More settings
+You don't need these. To change one, add it to `config.toml` under its section heading, adding the heading too if it
+isn't there yet. Put them **above** any `[[group]]`.
+
+| Section | Setting | Default | What it does |
+|---|---|---|---|
+| `[audio]` | `language` | `"en"` | Language of the podcast |
+| `[digest]` | `output_dir` | `"~/Scholar Digests"` | Where files are saved when you run it on your own computer |
+| `[digest]` | `skip_seen` | `true` | Skip papers that were in an earlier episode |
+| `[digest]` | `first_run_days` | `7` | How far back the very first run looks |
+| `[digest]` | `min_words_for_web_source` | `250` | Shorter web pages (paywalls) are replaced by the alert's abstract |
+| `[google]` | `gmail_query` | `"from:scholaralerts-noreply@google.com"` | Which emails count as alerts |
+| `[drive]` | `upload` | `true` | Save episodes to Google Drive |
+| `[drive]` | `folder_name` | `"Scholar Digests"` | Name of the Drive folder |
+| `[notebooklm]` | `audio_timeout_minutes` | `30` | How long to wait for the audio |
 
 ### Episode length and what the hosts focus on
 These are the same controls NotebookLM gives you when you customise an Audio Overview by hand.

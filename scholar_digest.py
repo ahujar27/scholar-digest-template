@@ -49,11 +49,53 @@ log = logging.getLogger("scholar_digest")
 # --------------------------------------------------------------------------- #
 # Config and state
 # --------------------------------------------------------------------------- #
+# Used for anything config.toml leaves out. The README's "More settings" explains them.
+DEFAULTS = {
+    "google": {
+        "gmail_query": "from:scholaralerts-noreply@google.com",  # "after:" (last run time) is added
+        "credentials_file": "credentials.json",
+        "token_file": "token.json",
+    },
+    "digest": {
+        "day": "monday",
+        "output_dir": "~/Scholar Digests",
+        "max_papers": 45,                 # free NotebookLM allows 50 sources per notebook (1 is the index)
+        "skip_seen": True,
+        "first_run_days": 7,
+        "min_words_for_web_source": 250,  # thinner pages (paywalls) fall back to the alert's abstract
+        "other_group": "Other",
+        "min_papers_per_episode": 3,
+        "max_wait_days": 21,
+    },
+    "drive": {"upload": True, "folder_name": "Scholar Digests"},
+    "notebooklm": {"profile": "", "keep_notebooks": 4, "audio_timeout_minutes": 30},
+    "audio": {
+        "format": "deep_dive",
+        "length": "long",
+        "language": "en",
+        "research_interests": "",
+        "instructions": """\
+This is a weekly research digest for a researcher who follows these Google Scholar alerts.
+Open with a 30-second overview of this week's main themes.
+Then cover the most important papers, grouped by theme. For each one, name the paper and
+its first author, and explain the question, the approach, the key result and why it matters.
+Say clearly when only the abstract was available.
+Close with three takeaways and the two or three papers most worth reading in full.
+""",
+    },
+}
+
+
 def load_config(path: Path) -> dict:
     if not path.exists():
         sys.exit(f"Config not found: {path}\nCopy config.example.toml to config.toml and edit it.")
-    with path.open("rb") as f:
-        return tomllib.load(f)
+    try:
+        cfg = tomllib.loads(path.read_text(encoding="utf-8-sig"))
+    except tomllib.TOMLDecodeError as e:
+        sys.exit(f"There's a typo in {path.name}: {e}\nCheck for a missing quote mark, bracket or comma there.")
+    for section, defaults in DEFAULTS.items():
+        cfg[section] = {**defaults, **cfg.get(section, {})}
+    return cfg
 
 
 def load_state() -> dict:

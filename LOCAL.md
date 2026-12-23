@@ -7,7 +7,7 @@ You can use your main Google account here, because the login stays on your compu
    ```bash
    python3 -m venv .venv && source .venv/bin/activate      # Windows: .venv\Scripts\activate
    pip install -r requirements.txt && playwright install chromium
-   cp config.example.toml config.toml                      # set output_dir, interests, audio style
+   cp config.example.toml config.toml                      # then edit it: interests, audio style
    ```
 2. **Google Cloud:** do step 3 of [CLOUD.md](CLOUD.md), using whichever account gets your alerts.
 3. **Sign in:**

@@ -1,84 +1,23 @@
-# Copy this file to config.toml and edit.
+# Your Scholar Digest settings. Change the text inside the quotes, then save.
+# Anything after a # is just a note.
 
-[google]
-# Gmail search for your alert emails. "after:" (last run time) is added automatically.
-# Add a label to narrow it, e.g. 'from:scholaralerts-noreply@google.com label:scholar'
-gmail_query = "from:scholaralerts-noreply@google.com"
-credentials_file = "credentials.json"   # OAuth client downloaded from Google Cloud (CLOUD.md step 3)
-token_file = "token.json"               # created by --setup
-
-[digest]
-output_dir = "~/Scholar Digests"        # MP3 + paper list land here
-max_papers = 45                         # free NotebookLM allows 50 sources per notebook (1 is the index)
-skip_seen = true                        # don't repeat papers that were in an earlier digest
-first_run_days = 7                      # how far back the very first run looks
-min_words_for_web_source = 250          # thinner pages (paywalls) fall back to the alert's abstract
-day = "monday"                          # weekday the digest is made (groups can pick their own `day`)
-# These three only matter if you set up topic groups (see [[group]] at the end of this file):
-other_group = "Other"                   # episode for papers whose alerts are in no group; "" = leave them out
-min_papers_per_episode = 3              # a group with fewer papers waits and adds them to next week's episode
-max_wait_days = 21                      # ...but never waits longer than this
-
-[drive]
-upload = true                           # also upload MP3 + paper list to Google Drive
-folder_name = "Scholar Digests"
-
-[notebooklm]
-profile = ""                            # notebooklm-py profile; "" = default
-keep_notebooks = 4                      # keep the last N weekly notebooks to chat with; 0 = keep all
-audio_timeout_minutes = 30
+# ===== 1. EDIT THESE =====
 
 [audio]
-format = "deep_dive"                    # deep_dive | brief | critique | debate
-length = "long"                         # short | default | long
-language = "en"
-# Optional: one or two sentences about what you work on, so the hosts know what to emphasise.
-research_interests = ""
-instructions = """
-This is a weekly research digest for a researcher who follows these Google Scholar alerts.
-Open with a 30-second overview of this week's main themes.
-Then cover the most important papers, grouped by theme. For each one, name the paper and
-its first author, and explain the question, the approach, the key result and why it matters.
-Say clearly when only the abstract was available.
-Close with three takeaways and the two or three papers most worth reading in full.
-"""
+research_interests = ""       # a sentence or two about your work
+length = "long"               # short, default or long
+format = "deep_dive"          # deep_dive, brief, critique or debate
 
-# --------------------------------------------------------------------------- #
-# Optional: topic groups. Each group gets its OWN notebook and its own episode,
-# so unrelated interests don't end up in one podcast. Leave these out for a
-# single weekly digest with everything.
-#
-# `alerts` are pieces of your alert names (the subject line of each Scholar
-# alert email, e.g. '"protein folding" - new results'), matched without caring
-# about upper/lower case. Run `python scholar_digest.py --dry-run --days 14`
-# to see your alert names and which group each one goes to.
-#
-# A paper is only ever in ONE episode. If it matches several groups, it goes to
-# the group that matched more of its alerts; on a tie, the group listed first
-# here. So put the groups you care most about first. Alerts in no group go to
-# the `other_group` episode (see [digest] above).
-#
-# Any [audio] setting (format, length, language, research_interests,
-# instructions) can be set per group; the rest come from [audio].
-#
-# `day` picks the weekday a group's episode is made, e.g. "tuesday", or a list
-# like ["monday", "thursday"] for twice a week. Groups without one (and "Other")
-# use digest.day. The free NotebookLM plan only allows a few audio generations a
-# day, so give groups different days rather than putting them all on one.
-#
-# Keep the groups at the END of this file: in TOML, every line after a
-# [[group]] heading belongs to that group.
-# --------------------------------------------------------------------------- #
+[digest]
+day = "monday"                # the day your podcast is made
+
+
+# ===== 2. OPTIONAL: a separate podcast for each topic =====
+# Delete the "# " at the start of the five lines below and fill them in.
+# For another topic, copy the five lines and paste them underneath.
+
 # [[group]]
-# name = "Protein ML"
-# alerts = ["protein folding", "AlphaFold"]
-# day = "monday"
-# research_interests = "I build ML models for protein structure."
-# length = "long"
-#
-# [[group]]
-# name = "Climate policy"
-# alerts = ["carbon pricing", "emissions trading"]
-# day = "wednesday"
-# format = "brief"
-# length = "short"
+# name = "My topic"
+# alerts = ["word from an alert's name", "word from another alert"]
+# day = "tuesday"
+# research_interests = "What you care about in this topic"
